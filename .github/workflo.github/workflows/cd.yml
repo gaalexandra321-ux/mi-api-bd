@@ -1,0 +1,43 @@
+name: Continuous Deployment (CD) - GHCR
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: 1. Checkout del código
+        uses: actions/checkout@v4
+
+      - name: 2. Autenticación en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 3. Configurar entorno Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 4. Instalar dependencias
+        run: npm ci
+
+      - name: 5. Construcción y Publicación de la Imagen Docker
+        run: |
+          REPO_LOWERCASE=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          IMAGE_NAME="ghcr.io/$REPO_LOWERCASE/app-node"
+          echo "Compilando imagen $IMAGE_NAME..."
+          docker build -t "$IMAGE_NAME:latest" .
+          echo "Publicando imagen en GHCR..."
+          docker push "$IMAGE_NAME:latest"
+          echo "¡Despliegue a GHCR completado exitosamente!"
